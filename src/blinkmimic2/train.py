@@ -10,26 +10,26 @@ import os
 from concurrent.futures import ThreadPoolExecutor
 import time
 
-REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+STORAGE_ROOT = os.environ.get("STORAGE_ROOT", "/data/liuminghao")
 
 # The defaults are the BlinkMimic 2 recipe (scripts/presets.sh: PRESET[main]); PRESET[baseline] turns the late-phase rules off.
 FINAL_PHASE = ("0:exam_frac=0,front_share=0,fail_penalty=0,reset_aprev_ref=0,lr_decay_iters=250000,lr_end=0.03,wstream_frac=0;"
                "2000:exam_frac=0.5,front_share=1,fail_penalty=3,reset_aprev_ref=1,lr_decay_iters=5757,lr_end=0.3;"
                "3000:exam_frac=0.5,lr_decay_iters=6200,wstream_frac=0.25,critic_epochs=1;"
                "4500:exam_frac=0.9")
-D = os.path.join(REPO, "data", "bones_seed")
+D = os.path.join(STORAGE_ROOT, "datasets", "bones-seed", "converted", "agibot-x2ultra", "npz-50hz")
 parser = argparse.ArgumentParser()
 # ---- run ----
 parser.add_argument("--iterations", type=int, default=6500)
 parser.add_argument("--seed", type=int, default=1)
-parser.add_argument("--log_dir", type=str, default=os.path.join(REPO, "logs", "run"))
+parser.add_argument("--log_dir", type=str, default=os.path.join(STORAGE_ROOT, "logs", "blinkmimic2", "x2-ultra", "run"))
 parser.add_argument("--ckpt_every", type=int, default=500, help="deployed (averaged) policy checkpoints")
 parser.add_argument("--log_every", type=int, default=100)
-parser.add_argument("--bones_lib", type=str, default=os.path.join(D, "lib_all.npz"), help="packed library (tools/prepare_bones.py)")
-parser.add_argument("--bones_list", type=str, default=os.path.join(D, "keep.txt"), help="clip names to train on, one per line")
+parser.add_argument("--bones_lib", type=str, default=D, help="packed library or directory of per-clip X2 NPZ files")
+parser.add_argument("--bones_list", type=str, default=None, help="clip names to train on, one per line (default: every X2 NPZ)")
 parser.add_argument("--motion_store", type=str, default="fp32", choices=["full", "fp32", "fp16"],
                     help="full: every per-frame quantity precomputed; fp32 / fp16: root pose and joints only, the rest computed when indexed")
-parser.add_argument("--robot", type=str, default="mjlab_g1", help="robot package under blinkmimic2/ (mjlab_g1: the G1 as mjlab ships it)")
+parser.add_argument("--robot", type=str, default="mjlab_x2_ultra", help="robot package under blinkmimic2/ (default: official X2 Ultra old profile)")
 parser.add_argument("--amp", type=str, default="bf16", choices=["none", "bf16"], help="autocast dtype for MLP matmuls")
 # ---- learner (SuperMimic with the BlinkMimic changes) ----
 parser.add_argument("--num_envs", type=int, default=4096)
@@ -121,7 +121,7 @@ from blinkmimic2.buffer import ReplayBuffer
 from blinkmimic2.dr import XiLayout
 from blinkmimic2.env import PHYSICS_DT, TrackingSim, make_sim
 from blinkmimic2.kinematics import Kinematics
-from blinkmimic2.mdp import MAX_STEP_REWARD, MDP, inv_dim, unflatten_state
+from blinkmimic2.mdp import CONTACT_Z, MAX_STEP_REWARD, MDP, inv_dim, unflatten_state
 from blinkmimic2.motion import CONTROL_DT, MotionLib
 import blinkmimic2.networks as networks
 import blinkmimic2.rotations as rotations
@@ -238,10 +238,10 @@ def _wm_rollout(s, a, a_prev, xi):
     return S_hat, torch.stack(logits, 1) if wm.contact_modes else None
 
 
-FEET = [robot.tracked_bodies.index(b) for b in ("left_ankle_roll_link", "right_ankle_roll_link")] if robot.name in ("g1", "mjlab_g1") else []
-FOOT_CONTACT_Z = 0.045  # ankle-roll link origin below this height: the foot is on the ground (flat foot ~0.035 m)
+FEET = [robot.tracked_bodies.index(b) for b in ("left_ankle_roll_link", "right_ankle_roll_link")] if robot.name == "mjlab_x2_ultra" else []
+FOOT_CONTACT_Z = CONTACT_Z
 mdp.feet = FEET
-assert args.contact_reward == 0 or FEET, "--contact_reward needs foot bodies (g1)"
+assert args.contact_reward == 0 or FEET, "--contact_reward needs X2 ankle-roll bodies"
 motion.set_ref_contact(FEET)
 
 

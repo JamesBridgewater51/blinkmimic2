@@ -43,7 +43,7 @@ class RobotSpec:
     motion_glob: str
     load_motion: Callable[[str], MotionArrays]
     dr: DomainRandCfg = field(default_factory=DomainRandCfg)
-    """Simulator randomization (default: the paper's G1 setup)."""
+    """Simulator randomization (default: the SuperMimic task setup)."""
     sensing: SensingCfg = field(default_factory=SensingCfg)
     """How the policy observation is sensed (default: true state plus Table A.1 noise)."""
     njmax: int = 500

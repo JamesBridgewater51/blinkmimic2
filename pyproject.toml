@@ -5,7 +5,7 @@ build-backend = "uv_build"
 [project]
 name = "blinkmimic2"
 version = "1.0.0"
-description = "BlinkMimic 2: one whole-body tracking policy for all of BONES-SEED in about 15 minutes on one GPU."
+description = "BlinkMimic 2 whole-body motion tracking for the Agibot X2 Ultra."
 license = "MIT"
 license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
 readme = "README.md"

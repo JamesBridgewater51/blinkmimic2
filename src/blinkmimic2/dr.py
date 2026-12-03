@@ -1,7 +1,7 @@
 """Simulator domain randomization and the layout of the sim context xi.
 
 Every randomized simulator parameter is part of xi, which the world model and critic see (the
-policy does not). The defaults are the paper's G1 setup: friction once per env, joint (encoder)
+policy does not). The defaults are the SuperMimic task setup: friction once per env, joint (encoder)
 offsets per episode, and a CoM offset of ``RobotSpec.com_body`` once per env. A robot can switch on
 more terms in ``RobotSpec.dr``; each is applied with the corresponding mjlab ``dr`` function where
 mjlab has one, and its values are read back from the model into xi.

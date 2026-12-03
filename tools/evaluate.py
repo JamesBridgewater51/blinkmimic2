@@ -19,7 +19,7 @@ import time
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--run_dir", type=str, required=True)
-parser.add_argument("--robot", type=str, default="mjlab_g1")
+parser.add_argument("--robot", type=str, default="mjlab_x2_ultra")
 parser.add_argument("--bones_list", type=str, default=None)
 parser.add_argument("--bones_lib", type=str, default=None)
 parser.add_argument("--tag", type=str, required=True, help="results go to eval_<tag>.csv and ckpt_*_eval_<tag>.json")

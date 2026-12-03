@@ -1,15 +1,12 @@
-"""BONES-SEED (G1 retarget) -> 50 Hz packed motion library and the list of clips to train on.
+"""BONES-SEED X2 Ultra retarget CSV -> 50 Hz packed motion library.
 
-Streams g1.tar.gz (no extraction), converts every CSV (120 fps; root cm, root XYZ-Euler degrees, 29 joints in degrees)
-to 50 Hz root position (m), root quaternion (wxyz) and joint angles (rad), and records the filter verdict of each clip.
+Streams a tar.gz without extraction, resolves all 31 joints BY NAME (bare names or
+<joint>_dof), converts root cm / XYZ-Euler degrees and joint degrees to metres,
+wxyz quaternion and radians, and records the filter verdict of each clip. The
+feasibility filter uses the adapted official X2 Ultra MJCF and its 24 foot spheres.
 
-Filter, as in SuperMimic (Appendix E) and the open reproductions (keyword list from LaoYang1994/SuperMimic-Rep, MIT):
-the SONIC keywords plus box_, jump_off_50cm and look_over_fence, then feasibility on MuJoCo forward kinematics of the
-mjlab G1. Result: 129,491 clips, the list used by realmimic and in our paper;
-sha256 of keep.txt = d05ea3ef335802de8b80d467e5b8dd3af0029a3405cc0770bc26565528e3375d.
-
-  python tools/prepare_bones.py convert --archive RAW/g1.tar.gz --out data/bones_seed/shards --workers 12
-  python tools/prepare_bones.py pack --shards data/bones_seed/shards --out data/bones_seed   # manifest.csv, keep.txt, lib_all.npz
+  python tools/prepare_bones.py convert --archive RAW/x2.tar.gz --out data/x2/shards --workers 12
+  python tools/prepare_bones.py pack --shards data/x2/shards --out data/x2
 """
 
 from __future__ import annotations
@@ -55,23 +52,17 @@ def name_filter(name: str) -> str | None:
     return None
 
 
-def _model_path() -> str:
-    import mjlab
-
-    return os.path.join(os.path.dirname(mjlab.__file__), "asset_zoo/robots/unitree_g1/xmls/g1.xml")
-
-
 def _init() -> None:
     global _M, _D, _FOOT
     import mujoco
 
-    from blinkmimic2.g1.g1_constants import G1_JOINT_NAMES
+    from blinkmimic2.mjlab_x2_ultra.mjlab_x2_ultra_constants import X2_JOINT_NAMES, get_spec
 
-    _M = mujoco.MjModel.from_xml_path(_model_path())
-    assert tuple(_M.joint(j).name for j in range(1, _M.njnt)) == tuple(G1_JOINT_NAMES)
+    _M = get_spec().compile()
+    assert tuple(_M.joint(j).name for j in range(1, _M.njnt)) == X2_JOINT_NAMES
     _D = mujoco.MjData(_M)
-    _FOOT = [g for g in range(_M.ngeom) if (_M.geom(g).name or "").endswith("_collision") and "_foot" in _M.geom(g).name]
-    assert len(_FOOT) == 14 and all(_M.geom_type[g] == mujoco.mjtGeom.mjGEOM_CAPSULE for g in _FOOT)
+    _FOOT = [g for g in range(_M.ngeom) if "_foot" in (_M.geom(g).name or "") and _M.geom(g).name.endswith("_collision")]
+    assert len(_FOOT) == 24 and all(_M.geom_type[g] == mujoco.mjtGeom.mjGEOM_SPHERE for g in _FOOT)
 
 
 def _slerp(q0: np.ndarray, q1: np.ndarray, t: np.ndarray) -> np.ndarray:
@@ -89,15 +80,25 @@ def _slerp(q0: np.ndarray, q1: np.ndarray, t: np.ndarray) -> np.ndarray:
 
 
 def parse_csv(data: bytes) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """120 fps CSV -> 50 Hz root position (m), quaternion wxyz, joints (rad), float64."""
+    """120 fps X2 CSV -> 50 Hz root position, wxyz quaternion and 31 joint angles."""
     from scipy.spatial.transform import Rotation
 
+    from blinkmimic2.mjlab_x2_ultra.mjlab_x2_ultra_constants import X2_JOINT_NAMES
+
+    header = next(csv.reader([data.split(b"\n", 1)[0].decode().strip()]))
     raw = np.loadtxt(io.BytesIO(data), delimiter=",", skiprows=1, ndmin=2)
-    p = raw[:, 1:4] / 100.0
-    q_xyzw = Rotation.from_euler("xyz", raw[:, 4:7], degrees=True).as_quat()
+    p = raw[:, [header.index(f"root_translate{axis}") for axis in "XYZ"]] / 100.0
+    eul = raw[:, [header.index(f"root_rotate{axis}") for axis in "XYZ"]]
+    q_xyzw = Rotation.from_euler("xyz", eul, degrees=True).as_quat()
     q = np.concatenate([q_xyzw[:, 3:4], q_xyzw[:, :3]], 1)
     q *= np.where(q[:, :1] < 0, -1.0, 1.0)  # hemisphere continuity is handled by slerp; keep w >= 0
-    j = np.deg2rad(raw[:, 7:36])
+    joint_cols = []
+    for name in X2_JOINT_NAMES:
+        col = next((c for c in (f"{name}_dof", name) if c in header), None)
+        if col is None:
+            raise ValueError(f"missing joint column {name}")
+        joint_cols.append(header.index(col))
+    j = np.deg2rad(raw[:, joint_cols])
     T = raw.shape[0]
     n = int(np.floor((T - 1) / SRC_FPS / DT)) + 1
     t = np.arange(n) * DT * SRC_FPS
@@ -139,14 +140,13 @@ def feasibility(p: np.ndarray, q: np.ndarray, j: np.ndarray) -> str | None:
     still = (np.linalg.norm(v, axis=1) < STILL_V) & (np.sqrt((qd**2).mean(1)) < STILL_QD)
     gate = upright & standing & still
     if _longest_run(gate) >= FLOAT_S * FPS:
-        radius, half = _M.geom_size[_FOOT, 0], _M.geom_size[_FOOT, 1]
+        radius = _M.geom_size[_FOOT, 0]
         floating = np.zeros(T, bool)
         for t in np.nonzero(gate)[0]:
             _D.qpos[:3], _D.qpos[3:7], _D.qpos[7:] = p[t], q[t], j[t]
             mujoco.mj_kinematics(_M, _D)
             cz = _D.geom_xpos[_FOOT, 2]
-            axis_z = _D.geom_xmat[_FOOT].reshape(-1, 3, 3)[:, 2, 2]
-            floating[t] = (cz - half * np.abs(axis_z) - radius).min() > FLOAT_Z
+            floating[t] = (cz - radius).min() > FLOAT_Z
         if _longest_run(floating) >= FLOAT_S * FPS:
             return "floating_feet"
     return None
@@ -244,11 +244,13 @@ def pack(shards: Path, out: Path) -> None:
     for r in rows:
         if r[2] and not r[2].startswith("name:"):
             reasons[r[2]] = reasons.get(r[2], 0) + 1
-    print(f"raw {len(rows)} -> name filter {len(rows) - n_name} -> feasibility {len(keep)} (expected 129,491)")
+    print(f"raw {len(rows)} -> name filter {len(rows) - n_name} -> feasibility {len(keep)}")
     print(f"feasibility removed {reasons}; kept {sum(r[1] for r in keep) / FPS / 3600:.2f} h")
     # one packed library of every clip (sorted by name); a subset is a list of names
+    from blinkmimic2.mjlab_x2_ultra.mjlab_x2_ultra_constants import X2_JOINT_NAMES
+
     N = sum(r[1] for r in rows)
-    P, Q, J = np.empty((N, 3), np.float32), np.empty((N, 4), np.float32), np.empty((N, 29), np.float32)
+    P, Q, J = np.empty((N, 3), np.float32), np.empty((N, 4), np.float32), np.empty((N, len(X2_JOINT_NAMES)), np.float32)
     starts, s = [], 0
     by_shard: dict[str, list] = {}
     for i, r in enumerate(rows):

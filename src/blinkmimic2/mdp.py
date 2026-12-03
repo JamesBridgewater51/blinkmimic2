@@ -31,7 +31,8 @@ def obs_scale(J: int) -> torch.Tensor:
     )
 
 
-CONTACT_Z = 0.045  # ankle-roll link origin height below which a foot counts as in contact
+# X2 flat-foot contact: -min(foot sphere pos.z - radius) = -(-0.068 - 0.005) = 0.073 m.
+CONTACT_Z = 0.073
 MAX_STEP_REWARD = (4 * 1.0 + 2 * 0.5) * CONTROL_DT
 
 
@@ -117,9 +118,9 @@ class MDP:
     def reward(self, S, f, a, a_prev, terms: bool = False, w_contact: float = 0.0):
         """Per-step reward (already multiplied by dt) comparing S with reference frame f.
 
-        ``w_contact`` > 0 adds a contact term: a smooth foot-contact indicator (ankle-roll
-        origin below 4.5 cm) matched to the reference's contact state, plus low horizontal foot speed while
-        the reference foot is down. Evaluation keeps ``w_contact = 0``, i.e. the paper's reward."""
+        ``w_contact`` > 0 adds a contact term: a smooth indicator of ankle-roll origin height relative
+        to the model-derived flat-foot contact height, matched to the reference's contact state, plus low
+        horizontal foot speed while the reference foot is down. Evaluation keeps ``w_contact = 0``."""
         c, m = self.cfg, self.motion
         p, R, v, w, q, qd = S
         bp, bR, bv, bw = self.kin.forward(p, R, v, w, q, qd)
@@ -150,7 +151,7 @@ class MDP:
         if w_contact > 0:
             fz, rz = bp[..., self.feet, 2], rbp[..., self.feet, 2]
             c_sim = torch.sigmoid((CONTACT_Z - fz) / 0.005)
-            rc = getattr(m, "ref_contact", None)  # MotionLib.set_ref_contact, else the fixed 4.5 cm
+            rc = getattr(m, "ref_contact", None)  # MotionLib.set_ref_contact, else the model-derived height
             c_ref = rc[f] if rc is not None else (rz < CONTACT_Z).float()
             slip = (bv[..., self.feet, :2] ** 2).sum(-1)
             r_contact = (1 - (c_sim - c_ref) ** 2) + c_ref * torch.exp(-slip / 0.3**2)

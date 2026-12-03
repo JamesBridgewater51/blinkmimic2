@@ -17,7 +17,8 @@ CONTROL_DT = 0.02
 BIN_FRAMES = 50  # 1 s bins for return-based reset sampling
 
 
-BONES_LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "data", "bones_seed", "lib_all.npz")
+BONES_LIB = os.path.join(os.environ.get("STORAGE_ROOT", "/data/liuminghao"),
+                         "datasets", "bones-seed", "converted", "agibot-x2ultra", "npz-50hz")
 GOAL_Q_OFFSET = 15  # index of the joint positions q(f+1) in the goal vector (first future frame: dp 3, rot 6, v 3, w 3, then q)
 
 
@@ -31,7 +32,7 @@ class MotionLib:
             # resample to 50 Hz
             T_src = p.shape[0]
             dur = (T_src - 1) / src_fps
-            n = int(np.floor(dur / CONTROL_DT)) + 1
+            n = int(np.floor(dur / CONTROL_DT + 1e-6)) + 1
             t = torch.arange(n, dtype=torch.float32) * CONTROL_DT * src_fps
             i0 = torch.clamp(t.floor().long(), max=T_src - 2)
             a = (t - i0.float()).clamp(0, 1)
@@ -169,7 +170,12 @@ class MotionLib:
         if store != "full":
             CompactMotionLib.STORE_DTYPE = {"fp32": torch.float32, "fp16": torch.float16}[store]
         if bones_list:
-            return cls.from_bones(bones_lib or BONES_LIB, bones_list, kin, device)
+            lib_path = bones_lib or BONES_LIB
+            if os.path.isdir(lib_path):
+                names = [s.strip() for s in open(bones_list) if s.strip()]
+                files = [os.path.join(lib_path, name + ".npz") for name in names]
+                return cls(files, kin, device, robot.load_motion)
+            return cls.from_bones(lib_path, bones_list, kin, device)
         files = sorted(glob.glob(os.path.join(motion_dir or robot.motion_dir, robot.motion_glob)))
         return cls(files, kin, device, robot.load_motion)
 
