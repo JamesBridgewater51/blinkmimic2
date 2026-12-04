@@ -1,0 +1,197 @@
+{
+  "source": "/home/liuminghao/artifacts/agibot-x2/sysid/delay-main-20261203/results.json",
+  "source_sha256": "afdbad5ec298ae31fddad8d2ca3ba3a8617b2c0eda83a8715f425a7a2ebbffc7",
+  "scope": "Effective q0 feedforward command DDS publication to HAL reported effort timestamp response",
+  "drives": {
+    "left_shoulder_pitch_joint": {
+      "delay_ms": 4.256701105817523,
+      "filter_ms": 0.0,
+      "direct_gain": 0.9827329795821393,
+      "filtered_gain": 0.0
+    },
+    "left_shoulder_roll_joint": {
+      "delay_ms": 4.297985988195105,
+      "filter_ms": 0.0,
+      "direct_gain": 0.9945231398741814,
+      "filtered_gain": 0.0
+    },
+    "left_shoulder_yaw_joint": {
+      "delay_ms": 4.59518530985996,
+      "filter_ms": 0.0,
+      "direct_gain": 0.9548971025340194,
+      "filtered_gain": 0.0
+    },
+    "left_elbow_joint": {
+      "delay_ms": 4.352294849916922,
+      "filter_ms": 0.0,
+      "direct_gain": 0.9441203001982957,
+      "filtered_gain": 0.0
+    },
+    "left_wrist_pitch_joint": {
+      "delay_ms": 8.161456113906947,
+      "filter_ms": 2.7569647779979327,
+      "direct_gain": 0.0,
+      "filtered_gain": 0.9812976287809099
+    },
+    "left_wrist_roll_joint": {
+      "delay_ms": 8.408876199961357,
+      "filter_ms": 2.1034784910809647,
+      "direct_gain": 0.0,
+      "filtered_gain": 0.8578487939116584
+    },
+    "right_shoulder_pitch_joint": {
+      "delay_ms": 4.2511439583024355,
+      "filter_ms": 0.0,
+      "direct_gain": 0.99535493508732,
+      "filtered_gain": 0.0
+    },
+    "right_shoulder_roll_joint": {
+      "delay_ms": 4.1945774513127345,
+      "filter_ms": 0.0,
+      "direct_gain": 0.9599808384291072,
+      "filtered_gain": 0.0
+    },
+    "right_shoulder_yaw_joint": {
+      "delay_ms": 4.501097225022856,
+      "filter_ms": 31.17177864667559,
+      "direct_gain": 0.9344210773436135,
+      "filtered_gain": 0.09066545085963827
+    },
+    "right_elbow_joint": {
+      "delay_ms": 4.031645193453956,
+      "filter_ms": 47.02276103400192,
+      "direct_gain": 0.7859022571298393,
+      "filtered_gain": 0.17251515245011148
+    },
+    "right_wrist_pitch_joint": {
+      "delay_ms": 10.09985221351824,
+      "filter_ms": 0.0,
+      "direct_gain": 0.8448519776903207,
+      "filtered_gain": 0.0
+    },
+    "right_wrist_roll_joint": {
+      "delay_ms": 7.416183976829154,
+      "filter_ms": 3.224733572661244,
+      "direct_gain": 0.0,
+      "filtered_gain": 0.9707639642597724
+    },
+    "left_wrist_yaw_joint": {
+      "delay_ms": 3.4847906862507063,
+      "filter_ms": 18.35784624764685,
+      "direct_gain": 0.5479265774360184,
+      "filtered_gain": 0.4384242372289984
+    },
+    "right_wrist_yaw_joint": {
+      "delay_ms": 3.120687298671002,
+      "filter_ms": 11.084077640299371,
+      "direct_gain": 0.4855317099267892,
+      "filtered_gain": 0.41100759331426145
+    },
+    "left_hip_pitch_joint": {
+      "delay_ms": 4.512126536256828,
+      "filter_ms": 0.0,
+      "direct_gain": 0.9881660257484812,
+      "filtered_gain": 0.0
+    },
+    "left_hip_roll_joint": {
+      "delay_ms": 3.0666272232724836,
+      "filter_ms": 11.814898886968322,
+      "direct_gain": 0.4404182507293513,
+      "filtered_gain": 0.5284083107808318
+    },
+    "left_hip_yaw_joint": {
+      "delay_ms": 3.983345029636142,
+      "filter_ms": 11.03105357030354,
+      "direct_gain": 0.620021014638149,
+      "filtered_gain": 0.34053821942583196
+    },
+    "left_knee_joint": {
+      "delay_ms": 4.342135987413656,
+      "filter_ms": 0.0,
+      "direct_gain": 0.9758885341015244,
+      "filtered_gain": 0.0
+    },
+    "left_ankle_pitch_joint": {
+      "delay_ms": 3.6431285453446067,
+      "filter_ms": 1.0138110102843882,
+      "direct_gain": 0.0,
+      "filtered_gain": 0.9609526369105404
+    },
+    "left_ankle_roll_joint": {
+      "delay_ms": 2.933386929699973,
+      "filter_ms": 15.294059407500514,
+      "direct_gain": 0.40567845607452463,
+      "filtered_gain": 0.47660190009575754
+    },
+    "right_hip_pitch_joint": {
+      "delay_ms": 4.4780221020415265,
+      "filter_ms": 0.0,
+      "direct_gain": 0.9887790087809304,
+      "filtered_gain": 0.0
+    },
+    "right_hip_roll_joint": {
+      "delay_ms": 4.515415408429799,
+      "filter_ms": 8.743436789051454,
+      "direct_gain": 0.6944347848800367,
+      "filtered_gain": 0.2940783207198355
+    },
+    "right_hip_yaw_joint": {
+      "delay_ms": 4.410281901375307,
+      "filter_ms": 10.16674103305087,
+      "direct_gain": 0.6766405174912244,
+      "filtered_gain": 0.2926956779937056
+    },
+    "right_knee_joint": {
+      "delay_ms": 4.399155668191146,
+      "filter_ms": 0.0,
+      "direct_gain": 0.9915078415227666,
+      "filtered_gain": 0.0
+    },
+    "right_ankle_pitch_joint": {
+      "delay_ms": 4.22568289563697,
+      "filter_ms": 17.616290240376834,
+      "direct_gain": 0.7961082750825562,
+      "filtered_gain": 0.18777892866950704
+    },
+    "right_ankle_roll_joint": {
+      "delay_ms": 3.0355617252324816,
+      "filter_ms": 13.890856564942286,
+      "direct_gain": 0.4985164541156927,
+      "filtered_gain": 0.3989844691963624
+    },
+    "waist_motor_1": {
+      "delay_ms": 4.213504060811471,
+      "filter_ms": 0.0,
+      "direct_gain": 1.043468285776571,
+      "filtered_gain": 0.0
+    },
+    "waist_motor_2": {
+      "delay_ms": 4.19016575989113,
+      "filter_ms": 0.0,
+      "direct_gain": 1.0417184322595192,
+      "filtered_gain": 0.0
+    },
+    "waist_yaw_joint": {
+      "delay_ms": 3.9446387773908396,
+      "filter_ms": 7.937674534394474,
+      "direct_gain": 0.4916724822540793,
+      "filtered_gain": 0.5098024653704359
+    }
+  },
+  "waist": {
+    "ballJoint_pos_x": 31.75,
+    "ballJoint_pos_y": 26.5,
+    "ballJoint_pos_z": 8.5,
+    "motorCenter_pos_y": 38.0,
+    "motorCenter_pos_z": 58.0,
+    "motor_crank": 24.5,
+    "linkage_length": 54.0
+  },
+  "model": "H(s)=exp(-s*delay)*(direct_gain+filtered_gain/(1+s*filter))",
+  "units": {
+    "delay": "ms",
+    "filter": "ms",
+    "gain": "dimensionless"
+  },
+  "head": "Uncalibrated: immediate unit-gain response for both head joints."
+}

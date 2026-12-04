@@ -141,6 +141,8 @@ class DomainRandomizer:
         self.eval_mode = eval_mode
         c, sim, ent = self.cfg, env.sim, env.robot
         dev = env.device
+        self._torque_gain_groups = [(torch.tensor(ids, device=dev), kp, kd)
+                                    for ids, kp, kd in c.pd_gain_scale]
         self.J = robot.num_joints
         self.com_body_id = ent.indexing.body_ids[ent.find_bodies(robot.com_body)[0][0]]
         self.joint_offset_half = torch.tensor(_match(c.joint_offset, robot.joint_names), device=dev)
@@ -164,7 +166,7 @@ class DomainRandomizer:
             alpha = (math.log(c.link_mass_range[0]) / 2, math.log(c.link_mass_range[1]) / 2)
             self._terms.append((dr.pseudo_inertia, cfg, dict(alpha_range=alpha)))
             self.link_body_ids = ent.indexing.body_ids[[ent.body_names.index(b) for b in layout.link_bodies]]
-        for act_ids, kp, kd in c.pd_gain_scale:
+        for act_ids, kp, kd in (() if env.torque_response is not None else c.pd_gain_scale):
             cfg = SceneEntityCfg("robot", actuator_ids=list(act_ids))
             self._terms.append((dr.pd_gains, cfg, dict(kp_range=kp, kd_range=kd, operation="scale")))
         if c.armature_range is not None:
@@ -206,14 +208,26 @@ class DomainRandomizer:
         if "qd_tau_scale" in self.layout.slices:
             xi[:, self.layout.slices["qd_tau_scale"]] = 1.0
 
+    def _reset_torque_gains(self, xi, mask):
+        response = self.env.torque_response
+        if response is None or not self.cfg.pd_gain_scale:
+            return
+        for ids, kp_range, kd_range in self._torque_gain_groups:
+            for name, scales, bounds in (("kp", response.kp_scale, kp_range),
+                                         ("kd", response.kd_scale, kd_range)):
+                sampled = torch.empty(xi.shape[0], len(ids), device=xi.device).uniform_(*bounds)
+                scales[:, ids] = torch.where(mask[:, None], sampled, scales[:, ids])
+                xi[:, self.layout.slices[name]] = scales
+
     # ------------------------------------------------------------------ per episode
     def reset_masked(self, xi: torch.Tensor, mask: torch.Tensor):
-        """reset() of the worlds where mask is true (joint offsets only; TrackingSim.reset_masked checks the config)."""
+        """Reset joint offsets and explicit PD gain scales where mask is true."""
         if self.eval_mode:
             return
         sl = self.layout.slices["joint_offset"]
         new = (2 * torch.rand(xi.shape[0], self.J, device=xi.device) - 1) * self.joint_offset_half
         xi[:, sl] = torch.where(mask.unsqueeze(-1), new, xi[:, sl])
+        self._reset_torque_gains(xi, mask)
 
     def reset(self, xi: torch.Tensor, env_ids: torch.Tensor):
         if self.eval_mode:
@@ -239,7 +253,11 @@ class DomainRandomizer:
         if c.link_mass_range is not None:
             b = self.link_body_ids
             xi[env_ids, L.slices["link_mass"]] = sim.model.body_mass[env_ids[:, None], b] / sim.get_default_field("body_mass")[b]
-        if c.pd_gain_scale:
+        if c.pd_gain_scale and env.torque_response is not None:
+            mask = torch.zeros(env.num_envs, dtype=torch.bool, device=dev)
+            mask[env_ids] = True
+            self._reset_torque_gains(xi, mask)
+        elif c.pd_gain_scale:
             kp = torch.ones(n, self.J, device=dev)
             kd = torch.ones(n, self.J, device=dev)
             for act in env.robot.actuators:

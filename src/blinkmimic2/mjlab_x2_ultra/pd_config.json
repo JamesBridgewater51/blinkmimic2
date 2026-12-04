@@ -1,0 +1,9 @@
+{
+  "kp_override": {
+    ".*": 200,
+    ".*ankle.*": 50,
+    "head_.*": 100
+  },
+  "kp_scale_range": [0.90, 1.10],
+  "kd_scale_range": [0.85, 1.15]
+}

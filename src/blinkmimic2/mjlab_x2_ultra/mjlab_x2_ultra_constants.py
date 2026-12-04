@@ -1,8 +1,8 @@
 """Agibot X2 Ultra v1.3.0 (standalone/BMIMIC profile, extended to 31 simulated joints).
 
 Official model: AgibotTech/agibot_x2_urdf@575cc6b, X2_URDF-v1.3.0. The XML and
-meshes stay unchanged under STORAGE_ROOT. Body PD/nominal/action scale come from
-the vendor RL motion_control.yaml (SHA256 07fa8a01...); head kp/kd=20/2 come
+meshes stay unchanged under STORAGE_ROOT. Nominal pose, Kd and action scale come from
+the vendor RL motion_control.yaml (SHA256 07fa8a01...); head Kd=2 comes
 from AimDK 0.8.2 py_examples/motocontrol.py JointArea.HEAD. Head action scale
 0.25 follows SuperMimic-Reproduced@a0763bb, not a vendor 31-action profile.
 """
@@ -11,16 +11,18 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
 import mujoco
 import numpy as np
-from mjlab.actuator import BuiltinPositionActuatorCfg
+from mjlab.actuator import BuiltinMotorActuatorCfg
 from mjlab.entity import EntityArticulationInfoCfg, EntityCfg
 
 from blinkmimic2.dr import DomainRandCfg
 from blinkmimic2.robot import MotionArrays, RobotSpec
+from .torque_response import TorqueResponse
 
 STORAGE_ROOT = Path(os.environ.get("STORAGE_ROOT", "/data/liuminghao"))
 ASSET_DIR = STORAGE_ROOT / "assets/agibot-x2/official/x2-ultra-v1.3.0"
@@ -50,21 +52,30 @@ TRACKED_BODIES = (
 )
 FOOT_GEOM_REGEX = r"^(left|right)_foot[0-9]+_collision$"
 
+PD_CONFIG = json.loads(Path(__file__).with_name("pd_config.json").read_text())
 CONTROL = json.loads((ASSET_DIR / "control.json").read_text())["joints"]
+for pattern, kp in PD_CONFIG["kp_override"].items():
+    for name, control in CONTROL.items():
+        if re.fullmatch(pattern, name):
+            control["kp"] = kp
 SOURCE = ET.parse(MJCF_PATH).getroot()
 # Original XML motor ctrlrange is ±effort limit; URDF effort values agree.
 EFFORT = {m.get("joint"): float(m.get("ctrlrange").split()[1]) for m in SOURCE.findall("actuator/motor")}
 assert set(CONTROL) == set(EFFORT) == set(X2_JOINT_NAMES)
 
 X2_ACTUATORS = tuple(
-    BuiltinPositionActuatorCfg(
+    BuiltinMotorActuatorCfg(
         target_names_expr=(name,),
-        stiffness=CONTROL[name]["kp"],
-        damping=CONTROL[name]["kd"],
         effort_limit=EFFORT[name],
     )
     for name in X2_JOINT_NAMES
 )
+
+
+def get_torque_response(num_envs, device, dt):
+    return TorqueResponse(X2_JOINT_NAMES, CONTROL,
+                          Path(__file__).with_name("torque_response.json"),
+                          num_envs, device, dt)
 
 
 def get_spec() -> mujoco.MjSpec:
@@ -124,10 +135,15 @@ SPEC = RobotSpec(
     com_body="torso_link",
     com_range=((-0.025, 0.025), (-0.05, 0.05), (-0.05, 0.05)),
     robot_cfg=get_robot_cfg,
+    torque_response=get_torque_response,
     motion_dir=MOTION_DIR,
     motion_glob="*.npz",
     load_motion=load_motion,
-    dr=DomainRandCfg(friction_geoms=FOOT_GEOM_REGEX),
+    dr=DomainRandCfg(
+        friction_geoms=FOOT_GEOM_REGEX,
+        pd_gain_scale=((tuple(range(len(X2_JOINT_NAMES))),
+                        tuple(PD_CONFIG["kp_scale_range"]), tuple(PD_CONFIG["kd_scale_range"])),),
+    ),
     njmax=1024,
     nconmax=128,
 )

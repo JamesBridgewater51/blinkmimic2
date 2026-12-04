@@ -42,6 +42,8 @@ class RobotSpec:
     motion_dir: str
     motion_glob: str
     load_motion: Callable[[str], MotionArrays]
+    torque_response: Callable | None = None
+    """Post-PD torque response factory (num_envs, device, physics_dt)."""
     dr: DomainRandCfg = field(default_factory=DomainRandCfg)
     """Simulator randomization (default: the SuperMimic task setup)."""
     sensing: SensingCfg = field(default_factory=SensingCfg)
@@ -72,6 +74,8 @@ class RobotSpec:
     @property
     def has_action_delay(self) -> bool:
         """Whether any actuator delays its command (then s_{t+1} also depends on a_{t-1})."""
+        if self.torque_response is not None:
+            return True
         art = self.robot_cfg().articulation
         return art is not None and any(act.delay_max_lag > 0 for act in art.actuators)
 

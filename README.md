@@ -11,10 +11,19 @@ Single-GPU whole-body motion tracking for the Agibot X2 Ultra. This branch repla
 
 The robot adapter is `src/blinkmimic2/mjlab_x2_ultra/mjlab_x2_ultra_constants.py`. It reads the official XML and `control.json` from `STORAGE_ROOT`, keeps the source assets unchanged, and adapts the MJCF in memory:
 
-1. replace torque motors with named mjlab position actuators;
-2. preserve each motor's `ctrlrange` as the position actuator effort limit;
+1. create named mjlab torque motors; compute PD followed by the calibrated torque delay and lag at each physics step;
+2. preserve each motor's `ctrlrange` as its effort limit;
 3. move the head subtree before the arms so qpos follows the canonical action/NPZ order;
 4. name the 24 foot collision spheres for friction randomization.
+
+## Calibrated torque response
+
+Each 1 ms physics step computes PD torque, transforms waist pitch/roll into the two motor coordinates,
+then applies each drive's measured delay and mixed direct/first-order response before applying joint torque.
+Training and evaluation use the same response. Head joints retain immediate PD.
+The calibrated configuration is `src/blinkmimic2/mjlab_x2_ultra/torque_response.json`.
+Equations, source references, initialization, numerical choices and validation are in
+[docs/torque_response.md](docs/torque_response.md).
 
 ## Parameter provenance
 

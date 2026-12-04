@@ -107,7 +107,7 @@ class TrackingSim:
                  device: str, gamma: float = 0.99, eval_mode: bool = False, max_episode_steps: int = 500,
                  reset_noise: bool = True, randomize: bool | None = None, fail_reset: float = 0.0, bin_fix: bool = False):  # fmt: skip
         """``randomize`` (default: not eval_mode) switches domain randomization, observation noise and
-        delay, and pushes; ``eval_mode`` switches evaluation bookkeeping (no auto-reset, episode starts
+        observation delay, and pushes; ``eval_mode`` switches evaluation bookkeeping (no auto-reset, episode starts
         exactly on the reference)."""
         self.device = device
         self.scene = Scene(make_scene_cfg(robot, num_envs), device=device)
@@ -126,6 +126,8 @@ class TrackingSim:
         dev = self.device
         self.default_q = self.robot.data.default_joint_pos[0].clone()
         self.alpha = torch.tensor(robot.action_scale_list(), device=dev)
+        self.torque_response = (robot.torque_response(num_envs, dev, PHYSICS_DT)
+                                if robot.torque_response is not None else None)
 
         # ---- sim context xi (layout in blinkmimic2.dr; paper setup: friction, joint offsets, com offset) ----
         self.layout = XiLayout(robot, dev)
@@ -356,6 +358,8 @@ class TrackingSim:
         self.ep_disc_ret.index_fill_(0, env_ids, 0.0)
         self.ep_ret.index_fill_(0, env_ids, 0.0)
         self.randomizer.reset(self.xi, env_ids)  # after scene.reset, which would restore actuator defaults
+        if self.torque_response is not None:
+            self.torque_response.reset(q, qd, env_ids)
         self.obs_fresh.index_fill_(0, env_ids, True)
 
     def use_static_focus(self):
@@ -376,7 +380,8 @@ class TrackingSim:
         it can be captured in a CUDA graph). Worlds outside the mask are left bitwise unchanged; the reset worlds get the
         same values as reset() would give them for the same frames and random draws (random draws are made for all
         worlds, so the random stream differs from reset()). Only the configuration used here is supported: no pushes,
-        no sensing state, no per-episode mjlab randomization terms, no actuator delays, no audit."""
+        no sensing state, no per-episode mjlab randomization terms, no mjlab command delays, no audit.
+        The post-PD torque response has its own masked reset."""
         assert not self.eval_mode and self.audit is None and not self.pipe.stateful and not self.push_enabled
         assert not self.randomizer._terms and self.spec.dr.solref_geoms is None and self.spec.dr.com_mass_range is None
         N, dev, m, c = self.N, self.device, self.motion, self.spec.dr
@@ -451,6 +456,8 @@ class TrackingSim:
         self.ep_disc_ret.masked_fill_(d, 0.0)
         self.ep_ret.masked_fill_(d, 0.0)
         self.randomizer.reset_masked(self.xi, d)
+        if self.torque_response is not None:
+            self.torque_response.reset_masked(q, qd, d)
         if self.det_nominal:
             sl = self.layout.slices["joint_offset"]
             self.xi[:, sl] = torch.where(self.det.unsqueeze(-1), 0.0, self.xi[:, sl])
@@ -555,6 +562,9 @@ class TrackingSim:
         target = self.default_q + xi[:, 1 : 1 + self.J] + self.alpha * a
         self.robot.set_joint_position_target(target)
         for _ in range(DECIMATION):
+            if self.torque_response is not None:
+                torque = self.torque_response.step(target, self.robot.data.joint_pos, self.robot.data.joint_vel)
+                self.robot.set_joint_effort_target(torque)
             self.scene.write_data_to_sim()
             self.sim.step()
             self.scene.update(PHYSICS_DT)
